@@ -1,3 +1,15 @@
+# Find Android Phone Blueprint
+
+[![Import Blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fnadavoran%2Fweather-forecast-extended%2Fmain%2Fblueprints%2Fautomation%2Ffind_android_phone.yaml)
+
+Set up the phone finder in three steps:
+
+1. Select **Import Blueprint** above and save it in Home Assistant.
+2. Go to **Settings → Devices & services → Helpers**, create a **Toggle** helper, and give it a name such as “Find my phone”.
+3. Create an automation from the imported blueprint, choose your Toggle helper and the phone’s `notify` entities (select both profiles if needed), then save. Optionally add an **Action** widget for this helper to your phone’s Home screen.
+
+Turning the helper on raises alarm volume and starts a short timer; turning it off attempts to dismiss that timer. Samsung One UI Clock behavior can vary.
+
 # Weather Forecast Extended Card
 
 <img src="docs/img/weather-forecast-extended-vertical.jpg" width="588">
