@@ -1,0 +1,132 @@
+blueprint:
+  name: Find Android Phone (Toggle Timer + Dismiss)
+  description: >-
+    Turn the Toggle helper on to raise the phone's alarm-stream volume and
+    start a short Clock timer, even when the phone is silent or vibrating.
+    Turn it off to attempt to dismiss the timer. Samsung One UI Clock behavior
+    can vary.
+  domain: automation
+  input:
+    toggle_helper:
+      name: Start/stop toggle
+      description: Turn on to find your phone; turn off to dismiss its timer.
+      selector:
+        entity:
+          domain: input_boolean
+    notify_targets:
+      name: Phone notification targets
+      description: Select each phone profile, such as local and Tailscale.
+      selector:
+        entity:
+          domain: notify
+          multiple: true
+    alarm_volume:
+      name: Alarm stream volume
+      default: 15
+      selector:
+        number:
+          min: 0
+          max: 15
+          mode: slider
+    timer_seconds:
+      name: Timer delay (seconds)
+      default: 3
+      selector:
+        number:
+          min: 1
+          max: 60
+          mode: slider
+    timer_label:
+      name: Timer label
+      default: Find My Phone
+      selector:
+        text: {}
+    auto_reset_minutes:
+      name: Auto-reset after (minutes)
+      description: Set to 0 to leave the toggle on until you turn it off.
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 60
+          mode: slider
+
+mode: restart
+
+trigger:
+  - platform: state
+    entity_id: !input toggle_helper
+    to: "on"
+    id: start
+  - platform: state
+    entity_id: !input toggle_helper
+    to: "off"
+    id: stop
+
+condition:
+  - condition: template
+    value_template: "{{ trigger.to_state.context.parent_id is none }}"
+
+variables:
+  notify_targets: !input notify_targets
+  timer_seconds: !input timer_seconds
+  timer_label: !input timer_label
+  auto_reset_minutes: !input auto_reset_minutes
+
+action:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: start
+        sequence:
+          - repeat:
+              for_each: "{{ notify_targets }}"
+              sequence:
+                - action: notify.send_message
+                  continue_on_error: true
+                  target:
+                    entity_id: "{{ repeat.item }}"
+                  data:
+                    message: command_volume_level
+                    data:
+                      media_stream: alarm_stream
+                      command: !input alarm_volume
+          - delay:
+              seconds: 1
+          - repeat:
+              for_each: "{{ notify_targets }}"
+              sequence:
+                - action: notify.send_message
+                  continue_on_error: true
+                  target:
+                    entity_id: "{{ repeat.item }}"
+                  data:
+                    message: command_activity
+                    data:
+                      intent_action: android.intent.action.SET_TIMER
+                      intent_extras: "android.intent.extra.alarm.LENGTH:{{ timer_seconds }},android.intent.extra.alarm.MESSAGE:{{ timer_label }}"
+          - if:
+              - condition: template
+                value_template: "{{ auto_reset_minutes | int > 0 }}"
+            then:
+              - delay:
+                  minutes: "{{ auto_reset_minutes }}"
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: !input toggle_helper
+      - conditions:
+          - condition: trigger
+            id: stop
+        sequence:
+          - repeat:
+              for_each: "{{ notify_targets }}"
+              sequence:
+                - action: notify.send_message
+                  continue_on_error: true
+                  target:
+                    entity_id: "{{ repeat.item }}"
+                  data:
+                    message: command_activity
+                    data:
+                      intent_action: android.intent.action.DISMISS_TIMER
+                      intent_extras: android.intent.extra.alarm.SKIP_UI:true
