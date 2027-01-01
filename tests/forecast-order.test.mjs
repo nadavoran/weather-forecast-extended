@@ -5,7 +5,7 @@ import { templateText } from "./helpers/load-source.mjs";
 const { WeatherForecastExtended } = await import("../src/weather-forecast-extended.ts");
 const { WeatherForecastExtendedEditor } = await import("../src/editor/weather-forecast-extended-editor.ts");
 
-const baseConfig = { type: "custom:weather-forecast-extended-card", entity: "weather.home" };
+const baseConfig = { type: "custom:weather-forecast-extended-kirrawee-card", entity: "weather.home" };
 const setupCard = options => {
   const card = new WeatherForecastExtended();
   card.setConfig({ ...baseConfig, ...options });
@@ -23,9 +23,9 @@ test("forecast order defaults to daily first and can put hourly first in both or
     for (const hourly_first of [undefined, true, false]) {
       card.setConfig({ ...baseConfig, orientation, hourly_first });
       const output = templateText(card.render());
-      const first = output.indexOf(hourly_first ? "<wfe-hourly-list" : "<wfe-daily-list");
+      const first = output.indexOf(hourly_first ? "<wfe-kirrawee-hourly-list" : "<wfe-kirrawee-daily-list");
       const divider = output.indexOf('class="divider forecast-divider"');
-      const second = output.indexOf(hourly_first ? "<wfe-daily-list" : "<wfe-hourly-list");
+      const second = output.indexOf(hourly_first ? "<wfe-kirrawee-daily-list" : "<wfe-kirrawee-hourly-list");
       assert.ok(first >= 0 && first < divider && divider < second);
       assert.equal((output.match(/forecast-divider/g) ?? []).length, 1);
       assert.deepEqual(card.getGridOptions(), grid);
@@ -38,8 +38,8 @@ test("order leaves a single enabled forecast intact without a divider", () => {
     for (const hourly_forecast of [false, true]) {
       const card = setupCard({ hourly_first, hourly_forecast, daily_forecast: !hourly_forecast });
       const output = templateText(card.render());
-      assert.ok(output.includes("<wfe-hourly-list") === hourly_forecast);
-      assert.ok(output.includes("<wfe-daily-list") === !hourly_forecast);
+      assert.ok(output.includes("<wfe-kirrawee-hourly-list") === hourly_forecast);
+      assert.ok(output.includes("<wfe-kirrawee-daily-list") === !hourly_forecast);
       assert.doesNotMatch(output, /forecast-divider/);
     }
     const card = setupCard({ hourly_first, hourly_forecast: false, daily_forecast: false });
@@ -52,8 +52,22 @@ test("editor exposes the optional hourly-first toggle next to orientation", () =
   editor.setConfig(baseConfig);
   assert.equal(editor._createFormData().hourly_first, false);
   const layout = editor._buildSchemas().layout;
-  assert.deepEqual(layout.map(field => field.name), ["orientation", "hourly_first"]);
+  assert.deepEqual(layout.slice(0, 2).map(field => field.name), ["orientation", "hourly_first"]);
+  assert.ok(layout.some(field => field.name === "kids_outfit"));
   assert.deepEqual(layout.find(field => field.name === "hourly_first").selector, { boolean: {} });
+});
+
+test("editor exposes separate forecast sources and outfit AI options", () => {
+  const editor = new WeatherForecastExtendedEditor();
+  editor.setConfig(baseConfig);
+  const schemas = editor._buildSchemas();
+  assert.deepEqual(schemas.general.slice(0, 3).map(field => field.name), [
+    "entity",
+    "daily_entity",
+    "hourly_entity",
+  ]);
+  assert.ok(schemas.layout.some(field => field.name === "kids_outfit_sensor_entity"));
+  assert.ok(schemas.layout.some(field => field.name === "kids_outfit_conversation_agent"));
 });
 
 test("editor order changes preserve other selections and survive unrelated edits", () => {

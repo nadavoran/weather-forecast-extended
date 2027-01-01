@@ -231,7 +231,7 @@ ha-card {
 
 .weather.nowcast-pager .header-page-nowcast,
 .weather.nowcast-pager .nowcast-panel,
-.weather.nowcast-pager wfe-nowcast {
+.weather.nowcast-pager wfe-kirrawee-nowcast {
   min-height: 0;
 }
 
@@ -289,7 +289,7 @@ ha-card {
   pointer-events: none;
 }
 
-.weather wfe-nowcast {
+.weather wfe-kirrawee-nowcast {
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -492,8 +492,8 @@ ha-card {
 
 /* Make custom element wrappers layout-transparent so their children
    become direct flex items of the forecast container */
-.forecast wfe-daily-list,
-.forecast wfe-hourly-list {
+.forecast wfe-kirrawee-daily-list,
+.forecast wfe-kirrawee-hourly-list {
   display: contents;
 }
 
@@ -731,6 +731,95 @@ ha-card {
 .forecast .precipitation.active,
 .forecast .precipitationprobability.active {
   opacity: 1.0;
+}
+
+.forecast.hourly .hourly-precipitation {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 30px;
+  line-height: 13px;
+  white-space: nowrap;
+}
+
+.forecast.hourly .hourly-rain-probability {
+  font-size: 12px;
+}
+
+.forecast.hourly .hourly-rain-volume {
+  color: var(--primary-text-color);
+  font-size: 9px;
+  line-height: 11px;
+  opacity: 0.65;
+}
+
+.forecast.hourly .hourly-weather-detail {
+  min-height: 15px;
+  color: var(--primary-text-color);
+  font-size: 10px;
+  line-height: 14px;
+  opacity: 0.55;
+  white-space: nowrap;
+}
+
+.kids-outfit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  color: var(--primary-text-color);
+}
+
+.kids-outfit-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kids-outfit-icon {
+  flex: 0 0 auto;
+  color: var(--state-climate-cool-color);
+}
+
+.kids-outfit-label {
+  flex: 0 0 auto;
+  font-weight: 600;
+}
+
+.kids-outfit-summary {
+  flex: 1 1 auto;
+  overflow: hidden;
+  opacity: 0.72;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kids-outfit-expand {
+  flex: 0 0 auto;
+  opacity: 0.65;
+}
+
+.kids-outfit-reasoning {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 28px;
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.8;
+}
+
+.kids-outfit-status {
+  color: var(--error-color, #db4437);
 }
 
 .forecast .daily-extra {

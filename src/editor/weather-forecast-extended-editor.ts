@@ -2,10 +2,12 @@ import { css, html, LitElement, nothing, TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { HomeAssistant, LovelaceCardEditor } from "custom-card-helpers";
 import { WEATHER_CONDITIONS } from "../types";
-import type { HeaderChip, WeatherCondition, WeatherForecastExtendedConfig } from "../types";
+import type { AttributeHeaderChip, HeaderChip, WeatherCondition, WeatherForecastExtendedConfig } from "../types";
 import type { ForecastEvent } from "../weather";
 
 const HEADER_CHIP_INDEXES = [0, 1, 2] as const;
+const isAttributeHeaderChip = (chip: HeaderChip): chip is AttributeHeaderChip =>
+  chip.type === "attribute";
 
 type HeaderChipFieldName =
   | `header_chip_${1 | 2 | 3}_type`
@@ -112,7 +114,7 @@ const WeatherEntityFeature = {
   FORECAST_TWICE_DAILY: 4,
 } as const;
 
-@customElement("weather-forecast-extended-editor")
+@customElement("weather-forecast-extended-kirrawee-editor")
 export class WeatherForecastExtendedEditor extends LitElement implements LovelaceCardEditor {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
@@ -376,7 +378,7 @@ export class WeatherForecastExtendedEditor extends LitElement implements Lovelac
     this._chipTypes = this._buildChipTypeState(normalizedChips);
 
     this._config = {
-      type: "custom:weather-forecast-extended-card",
+      type: "custom:weather-forecast-extended-kirrawee-card",
       ...config,
       nowcast_entity: config.nowcast_entity,
       nowcast_layout: config.nowcast_layout ?? "pager",
@@ -386,11 +388,12 @@ export class WeatherForecastExtendedEditor extends LitElement implements Lovelac
       use_night_header_backgrounds: config.use_night_header_backgrounds ?? true,
       hourly_forecast: config.hourly_forecast ?? true,
       daily_forecast: config.daily_forecast ?? true,
+      kids_outfit: config.kids_outfit ?? true,
       orientation: config.orientation ?? "vertical",
       hourly_first: config.hourly_first ?? false,
       header_chips: normalizedChips,
       header_attributes: normalizedChips
-        .filter(chip => chip.type === "attribute")
+        .filter(isAttributeHeaderChip)
         .map(chip => chip.attribute),
     };
 
@@ -979,7 +982,7 @@ export class WeatherForecastExtendedEditor extends LitElement implements Lovelac
       ...mergedFormValue,
       header_chips: headerChips,
       header_attributes: headerChips
-        .filter(chip => chip.type === "attribute")
+        .filter(isAttributeHeaderChip)
         .map(chip => chip.attribute)
         .filter(attribute => typeof attribute === "string" && attribute.trim().length > 0),
     };
@@ -999,6 +1002,16 @@ export class WeatherForecastExtendedEditor extends LitElement implements Lovelac
     switch (schema.name) {
       case "entity":
         return "Weather Entity";
+      case "daily_entity":
+        return "Daily forecast source entity (optional)";
+      case "hourly_entity":
+        return "Hourly forecast source entity (optional)";
+      case "kids_outfit":
+        return "Show kids' outfit recommendation";
+      case "kids_outfit_sensor_entity":
+        return "AI outfit sensor entity (preferred when available)";
+      case "kids_outfit_conversation_agent":
+        return "Home Assistant conversation agent entity";
       case "header_temperature_entity":
         return "Local Temperature Sensor Entity (Overrides the current temperature value of the forecast)";
       case "header_image_source":
@@ -1360,7 +1373,7 @@ export class WeatherForecastExtendedEditor extends LitElement implements Lovelac
     toggleName: ToggleName,
     content: TemplateResult,
     options: { open?: boolean } = {},
-  ): TemplateResult {
+  ): TemplateResult | typeof nothing {
     const config = this._config;
     if (!config) {
       return nothing;
@@ -1602,6 +1615,8 @@ export class WeatherForecastExtendedEditor extends LitElement implements Lovelac
   } {
     const generalSchema: HaFormSchema[] = [
       { name: "entity", selector: { entity: { domain: "weather" } } },
+      { name: "daily_entity", selector: { entity: { domain: "weather" } }, optional: true },
+      { name: "hourly_entity", selector: { entity: { domain: "weather" } }, optional: true },
     ];
 
     const layoutSchema: HaFormSchema[] = [
@@ -1618,6 +1633,17 @@ export class WeatherForecastExtendedEditor extends LitElement implements Lovelac
         optional: true,
       },
       { name: "hourly_first", selector: { boolean: {} }, optional: true },
+      { name: "kids_outfit", selector: { boolean: {} }, optional: true },
+      {
+        name: "kids_outfit_sensor_entity",
+        selector: { entity: { domain: "sensor" } },
+        optional: true,
+      },
+      {
+        name: "kids_outfit_conversation_agent",
+        selector: { entity: { domain: "conversation" } },
+        optional: true,
+      },
     ];
 
     const headerSchema: HaFormSchema[] = [
@@ -1795,7 +1821,7 @@ export class WeatherForecastExtendedEditor extends LitElement implements Lovelac
     const updated: WeatherForecastExtendedConfig = {
       ...this._config,
       ...changes,
-      type: "custom:weather-forecast-extended-card",
+      type: "custom:weather-forecast-extended-kirrawee-card",
     };
 
     if ("solar_forecast_entries" in changes && changes.solar_forecast_entries === undefined) {
@@ -1805,7 +1831,7 @@ export class WeatherForecastExtendedEditor extends LitElement implements Lovelac
     const normalizedChips = this._normalizeHeaderChips(updated);
     updated.header_chips = normalizedChips;
     updated.header_attributes = normalizedChips
-      .filter(chip => chip.type === "attribute")
+      .filter(isAttributeHeaderChip)
       .map(chip => chip.attribute)
       .filter(attribute => typeof attribute === "string" && attribute.trim().length > 0);
 
@@ -2027,6 +2053,6 @@ export class WeatherForecastExtendedEditor extends LitElement implements Lovelac
 
 declare global {
   interface HTMLElementTagNameMap {
-    "weather-forecast-extended-editor": WeatherForecastExtendedEditor;
+    "weather-forecast-extended-kirrawee-editor": WeatherForecastExtendedEditor;
   }
 }

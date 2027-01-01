@@ -1,4 +1,4 @@
-# Weather Forecast Extended Card
+# Weather Forecast Extended - Kirrawee
 
 <img src="docs/img/weather-forecast-extended-vertical.jpg" width="588">
 
@@ -7,7 +7,7 @@
 <img src="docs/img/weather-forecast-extended-editor.jpg" width="968">
 
 ## Overview
-Weather Forecast Extended is a Lovelace custom card for Home Assistant that combines a large weather header with interactive daily and hourly forecasts. The card displays the forecast from the selected `weather` entity, adapts to the dashboard grid, and adds visual context such as sunrise and sunset markers, precipitation values, and day or night specific artwork.
+Weather Forecast Extended - Kirrawee is a Lovelace custom card for Home Assistant that combines a large weather header with interactive daily and hourly forecasts. The card displays current conditions from a primary `weather` entity, accepts separate daily and hourly forecast sources, and adds rain context and a kids' outfit recommendation. Its card and internal element tags are unique so it can be installed alongside the upstream card.
 
 ## Features
 - Header area that shows the current condition and temperature with day and night background artwork.
@@ -21,26 +21,31 @@ Weather Forecast Extended is a Lovelace custom card for Home Assistant that comb
 - Optional tap actions and icons on the header pills / chips.
 - Support for 12 or 24 hour time formats and localized date labels using the Home Assistant user settings.
 - UI card editor
+- Combined hourly rain probability and amount with BoM intensity colours, plus wind and humidity rows.
+- Expandable kids' outfit recommendation with a compact weather summary, optional sensor/conversation AI, and deterministic weather rules.
 
 ## Installation
 ### HACS (recommended)
 1. In Home Assistant, open *HACS > Frontend* and click the three-dot menu in the top right.
-2. Choose *Custom repositories*, add `https://github.com/Thyraz/weather-forecast-extended`, and set the category to *Dashboard*.
-3. Search for "Weather Card Extended" in HACS, install the latest release, and let HACS add the resource to your dashboard automatically.
+2. Choose *Custom repositories*, add `https://github.com/nadavoran/weather-forecast-extended`, and set the category to *Dashboard*.
+3. Search for "Weather Forecast Extended - Kirrawee" in HACS, install the latest release, and let HACS add the resource to your dashboard automatically.
 4. Reload the browser or clear the Lovelace cache if the new card type is not immediately available.
 
 ## Usage
 Once the resource is installed, add a new card in the Lovelace dashboard editor and search for **Weather Forecast Extended**. The visual editor exposes every option listed below. You can also configure the card in YAML:
 
 ```yaml
-type: custom:weather-forecast-extended-card
+type: custom:weather-forecast-extended-kirrawee-card
 entity: weather.home
 ```
 
 ### Extended example
 ```yaml
-type: custom:weather-forecast-extended-card
-entity: weather.home
+type: custom:weather-forecast-extended-kirrawee-card
+entity: weather.kirrawee_bom_combined
+daily_entity: weather.kirrawee
+hourly_entity: weather.kirrawee_hourly
+kids_outfit: true
 header_temperature_entity: sensor.weather_station_temperature
 show_header: true
 hourly_forecast: true
@@ -49,17 +54,20 @@ daily_min_gap: 30
 hourly_min_gap: 16
 orientation: vertical
 show_sun_times: true
-sun_use_home_coordinates: false
-sun_latitude: 48.137
-sun_longitude: 11.575
+sun_use_home_coordinates: true
 use_night_header_backgrounds: true
 ```
 
 ## Configuration options
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `type` | string | `custom:weather-forecast-extended-card` | Lovelace card type identifier. |
-| `entity` | string | required | Weather entity that supplies current conditions and forecast data. |
+| `type` | string | `custom:weather-forecast-extended-kirrawee-card` | Unique Lovelace card type identifier. |
+| `entity` | string | required | Primary weather entity supplying current conditions and header details. |
+| `daily_entity` | string | primary entity | Optional weather entity supplying the daily forecast. |
+| `hourly_entity` | string | primary entity | Optional weather entity supplying the hourly forecast. |
+| `kids_outfit` | boolean | `true` | Shows the expandable outfit recommendation and current-weather summary. |
+| `kids_outfit_sensor_entity` | string | none | Optional sensor with a state or `outfit` attribute matching an outfit key. `reasoning`, `reason`, or `explanation` attributes are shown when present. |
+| `kids_outfit_conversation_agent` | string | none | Optional Home Assistant conversation agent entity. The card requests JSON output; a valid sensor recommendation takes precedence. |
 | `header_temperature_entity` | string | current weather temperature | Optional sensor to use for the header temperature. Must report a numeric temperature. |
 | `header_image_source` | `included` \| `entity` | `included` | Header artwork source: the included weather images or a Home Assistant image entity. |
 | `header_image_entity` | string | none | Image entity (`image.*`) used when `header_image_source` is `entity`. |
@@ -101,7 +109,7 @@ use_night_header_backgrounds: true
 Under **Header**, choose **Included** to keep the built-in weather artwork, or **Image entity** to select a Home Assistant `image.*` entity. The card follows changes to that entity automatically. Images fill the header and are centered; edges may be cropped to fit.
 
 ```yaml
-type: custom:weather-forecast-extended-card
+type: custom:weather-forecast-extended-kirrawee-card
 entity: weather.home
 header_image_source: entity
 header_image_entity: image.weather_visualization
@@ -120,7 +128,7 @@ For AI-generated weather images, see Home Assistant's [weather visualization exa
 Header chips allow yout to display additional information, such as precipitation probability, feels-like temperature, or custom strings using value-templates. The editor lets you pick between **Attribute** and **Template** mode for each slot.
 
 ```yaml
-type: custom:weather-forecast-extended-card
+type: custom:weather-forecast-extended-kirrawee-card
 entity: weather.home
 header_chips:
   - type: attribute
@@ -147,7 +155,7 @@ header_chips:
 Attach tap-only Lovelace actions to the temperature and condition pills in the header. Configure them in the card editor under **Header options** or in YAML:
 
 ```yaml
-type: custom:weather-forecast-extended-card
+type: custom:weather-forecast-extended-kirrawee-card
 entity: weather.home
 header_tap_action_temperature:
   action: navigate
@@ -161,7 +169,7 @@ header_tap_action_condition:
 Override the daily/hourly condition icons with any icon available in Home Assistant (including custom icon packs):
 
 ```yaml
-type: custom:weather-forecast-extended-card
+type: custom:weather-forecast-extended-kirrawee-card
 entity: weather.home
 icon_map:
   sunny: mdi:weather-sunny
@@ -173,10 +181,10 @@ Supported keys: `clear-night`, `cloudy`, `fog`, `hail`, `lightning`, `lightning-
 `partlycloudy-night`, `pouring`, `rainy`, `snowy`, `snowy-rainy`, `sunny`, `windy`, `windy-variant`, `exceptional`.
 
 ### Hourly extra attribute
-Add a third text row beneath precipitation and probability in the hourly forecast. Choose any forecast attribute except the built-ins already shown (datetime, condition, precipitation, precipitation_probability, temperature).
+Add an extra text row beneath hourly rain, wind, and humidity. Choose any forecast attribute except the built-ins already shown (datetime, condition, precipitation, precipitation_probability, temperature).
 
 ```yaml
-type: custom:weather-forecast-extended-card
+type: custom:weather-forecast-extended-kirrawee-card
 entity: weather.home
 hourly_extra_attribute: wind_gust_speed
 hourly_extra_attribute_unit: " km/h"
@@ -186,6 +194,22 @@ daily_extra_attribute: pressure
 daily_extra_attribute_unit: " hPa"
 ```
 
+### Hourly rain and kids' outfit
+
+The hourly forecast combines precipitation probability and amount in one cell. Probability opacity rises from 0.25 at 0% to 1.0 at 50% and above; rain amount uses the BoM bands (green from 0.1 mm, yellow from 1.0 mm, orange from 2.5 mm, and red from 10 mm). Wind is shown in km/h and humidity in percent beneath the rain cell.
+
+The outfit panel reads the primary weather entity's `temperature`, `apparent_temperature`, `precipitation_probability`, `wind_speed`, and `uv_index`, falling back to the first hourly forecast item when a value is absent. Wind values are converted to km/h when the source's `wind_speed_unit` is `m/s`, `mph`, or knots. Sensor entities may expose one of `all_shorts`, `short_top_long_pants`, `long_cover_short_pants`, or `all_long` as the state or `outfit` attribute. A conversation agent should return JSON such as `{"outfit":"all_long","reasoning":"Cool feels-like temperature and rain."}`.
+
+Without a valid sensor or conversation recommendation, deterministic rules use feels-like temperature bands (27°C+, 22–26°C, 17–21°C, and below 17°C), then add coverage for rain probability of 50%+, rain of 0.3 mm+, or wind of 35 km/h+. At UV 8+ and 22°C+, the suggestion favours a long-sleeved cover with short pants. These are starting assumptions for Kirrawee; adjust them to suit your household.
+
+The current-weather summary expects the primary entity to expose the standard Home Assistant weather attributes listed above. Hourly forecasts are expected to provide `datetime`, `condition`, `temperature`, `precipitation`, `precipitation_probability`, `wind_speed`, and `humidity` when available. Daily and hourly data can come from the separate entities configured with `daily_entity` and `hourly_entity`.
+
+### Build and release
+
+`dist/` is tracked and is the HACS runtime output. Run `npm run build` after source changes and include the generated files in the release commit. This repository has no checked-in GitHub Actions release workflow; publish a GitHub Release from the pushed tag after verifying the build.
+
+Day-activity recommendations and marine context are typed placeholders only. Activity decisions (indoor, beach, playground, with AI-assisted tie-breaking) and tide/context fields are not rendered yet.
+
 ### Solar forecast extra attribute
 If you have a solar forecast configured in the Energy dashboard, you can select `solar_forecast` as the extra attribute for the hourly and/or daily forecast. The card uses the Energy API and sums multiple entries when more than one is selected. Values are shown as kWh.
 
@@ -194,5 +218,5 @@ If you have a solar forecast configured in the Energy dashboard, you can select 
 - Drag or flick the daily and hourly lists.
 - Forecast edges fade into the actual card background, including transparent themes. Hourly day markers and time labels remain unfaded. Browsers without CSS mask support show plain edges.
 - Temperature bars in the daily list scale to the minimum and maximum across the visible forecast window, helping you spot warm or cold days quickly.
-- The hourly list highlights precipitation totals and probabilities above a fixed thresholds.
+- The hourly list combines rain probability and amount, followed by compact wind and humidity rows.
 - When a nowcast entity is configured, the header can show a second page or inline chart depending on the selected layout.

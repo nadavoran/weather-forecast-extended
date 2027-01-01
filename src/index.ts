@@ -6,11 +6,11 @@ declare global {
   }
 }
 
-customElements.define("weather-forecast-extended-card", WeatherForecastExtended);
+customElements.define("weather-forecast-extended-kirrawee-card", WeatherForecastExtended);
 
 window.customCards = window.customCards || [];
 window.customCards.push({
-  type: "weather-forecast-extended-card",
-  name: "Weather Forecast Extended",
-  description: "Weather forecast similar to the default HA card, but with some additional information",
+  type: "weather-forecast-extended-kirrawee-card",
+  name: "Weather Forecast Extended - Kirrawee",
+  description: "Weather forecast with hourly rain details and a kids' outfit recommendation",
 });

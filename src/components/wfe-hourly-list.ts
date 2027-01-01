@@ -8,12 +8,10 @@ import type { ForecastAttribute } from "../weather";
 import { formatDayPeriod, formatDateWeekdayShort, formatHour, formatHourMinute, useAmPm } from "../date-time";
 import { getWeatherStateIcon } from "../weather";
 import type { HomeAssistant } from "custom-card-helpers";
+import { getHourlyPrecipitationPresentation } from "../utils/hourly-precipitation";
+import { toWindSpeedKmh } from "../utils/kids-outfit";
 
-const PRECIPITATION_DISPLAY_THRESHOLD = 0.3;
-const HOURLY_PRECIPITATION_MIN_SCALE = 1;
-const HOURLY_PRECIPITATION_MAX_SCALE = 5;
-
-@customElement("wfe-hourly-list")
+@customElement("wfe-kirrawee-hourly-list")
 export class WFEHourlyList extends LitElement {
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) forecast: ForecastAttribute[] = [];
@@ -24,6 +22,7 @@ export class WFEHourlyList extends LitElement {
   @property({ attribute: false }) extraAttributeColor?: string;
   @property({ attribute: false }) extraAttributeDimBelow?: number;
   @property({ attribute: false }) iconMap?: WeatherIconMap;
+  @property({ attribute: false }) windSpeedUnit?: string;
   private _resizeObserver?: ResizeObserver;
   private _sunTimesByDay: SunTimesByDay = {};
 
@@ -65,11 +64,6 @@ export class WFEHourlyList extends LitElement {
 
     const parts: TemplateResult[] = [];
     let currentDay: string | undefined;
-    const precipitationScale = this._computePrecipitationScale(
-      HOURLY_PRECIPITATION_MIN_SCALE,
-      HOURLY_PRECIPITATION_MAX_SCALE,
-    );
-
     this.forecast.forEach((item, index) => {
       if (!item?.datetime) {
         return;
@@ -86,7 +80,7 @@ export class WFEHourlyList extends LitElement {
         parts.push(this._renderDayMarker(date));
       }
 
-      const hourlyItem = this._renderHourlyItem(item, index, precipitationScale);
+      const hourlyItem = this._renderHourlyItem(item, index);
       if (hourlyItem !== nothing) {
         parts.push(hourlyItem);
       }
@@ -137,7 +131,6 @@ export class WFEHourlyList extends LitElement {
   private _renderHourlyItem(
     item: ForecastAttribute,
     index: number,
-    precipitationScale?: number,
   ): TemplateResult | typeof nothing {
     if (!this._hasValidValue(item.temperature) || !this._hasValidValue(item.condition)) {
       return nothing;
@@ -179,7 +172,9 @@ export class WFEHourlyList extends LitElement {
           </div>
           <div class="templow"></div>
         </div>
-        ${this._renderPrecipitationInfo(item, precipitationScale)}
+        ${this._renderPrecipitationInfo(item)}
+        ${this._renderWind(item)}
+        ${this._renderHumidity(item)}
         ${this._renderExtraAttribute(item)}
       </div>
     `;
@@ -187,51 +182,46 @@ export class WFEHourlyList extends LitElement {
 
   private _renderPrecipitationInfo(
     item: ForecastAttribute,
-    precipitationScale?: number,
   ): TemplateResult | typeof nothing {
-    const hasPrecipitation = this._hasValidValue(item.precipitation);
-    const hasPrecipitationProbability = this._hasValidValue(item.precipitation_probability);
-
-    if (!hasPrecipitation && !hasPrecipitationProbability) {
+    const presentation = getHourlyPrecipitationPresentation(
+      item.precipitation_probability,
+      item.precipitation,
+    );
+    if (presentation.probability === undefined && presentation.volume === undefined) {
       return nothing;
     }
 
-    const precipitationValue = hasPrecipitation ? (item.precipitation as number) : undefined;
-    const precipitationClasses = ["precipitation"];
-    if ((precipitationValue ?? 0) > PRECIPITATION_DISPLAY_THRESHOLD) {
-      precipitationClasses.push("active");
-    }
-
-    let overflow = false;
-    let precipitationStyle: string | typeof nothing = nothing;
-
-    if (
-      precipitationScale !== undefined &&
-      precipitationValue !== undefined &&
-      precipitationValue >= PRECIPITATION_DISPLAY_THRESHOLD
-    ) {
-      const normalized = precipitationScale > 0 ? Math.min(precipitationValue / precipitationScale, 1) : 0;
-      const percent = `${(normalized * 100).toFixed(2)}%`;
-      precipitationStyle = `--precipitation-fill: ${percent};`;
-      overflow = precipitationValue > precipitationScale;
-    }
-
-    if (overflow) {
-      precipitationClasses.push("overflow");
-    }
+    const probabilityStyle = styleMap({
+      opacity: String(presentation.opacity),
+      fontWeight: String(presentation.fontWeight),
+      color: presentation.color ?? "var(--state-climate-cool-color)",
+    });
 
     return html`
-      ${hasPrecipitation
-        ? html`<div class="${precipitationClasses.join(" ")}" style=${precipitationStyle}>
-            ${(item.precipitation as number).toFixed(1)}
-          </div>`
-        : nothing}
-      ${hasPrecipitationProbability
-        ? html`<div class="precipitationprobability ${((item.precipitation_probability ?? 0) as number) > 30 ? 'active' : ''}">
-            ${item.precipitation_probability >= 0 ? item.precipitation_probability + "%": ""}
-          </div>`
-        : nothing}
+      <div class="hourly-precipitation" aria-label="Rain probability and amount">
+        ${presentation.probability !== undefined
+          ? html`<span class="hourly-rain-probability" style=${probabilityStyle}>${Math.round(presentation.probability)}%</span>`
+          : nothing}
+        ${presentation.volume !== undefined
+          ? html`<span
+              class="hourly-rain-volume"
+              style=${presentation.color ? styleMap({ color: presentation.color }) : nothing}
+            >${presentation.volume.toFixed(1)} mm/h</span>`
+          : nothing}
+      </div>
     `;
+  }
+
+  private _renderWind(item: ForecastAttribute): TemplateResult | typeof nothing {
+    const speed = toWindSpeedKmh(item.wind_speed, this.windSpeedUnit);
+    if (speed === undefined) return nothing;
+
+    return html`<div class="hourly-weather-detail" aria-label="Wind">${speed.toFixed(0)} km/h</div>`;
+  }
+
+  private _renderHumidity(item: ForecastAttribute): TemplateResult | typeof nothing {
+    if (typeof item.humidity !== "number" || !Number.isFinite(item.humidity)) return nothing;
+    return html`<div class="hourly-weather-detail" aria-label="Humidity">${Math.round(item.humidity)}%</div>`;
   }
 
   private _renderExtraAttribute(item: ForecastAttribute): TemplateResult | typeof nothing {
@@ -292,24 +282,6 @@ export class WFEHourlyList extends LitElement {
   private _parseNumericValue(rawValue: unknown): number | undefined {
     const numericValue = typeof rawValue === "number" ? rawValue : Number(rawValue);
     return Number.isFinite(numericValue) ? numericValue : undefined;
-  }
-
-  private _computePrecipitationScale(minScale: number, maxScale: number): number | undefined {
-    if (!this.forecast?.length) {
-      return undefined;
-    }
-
-    const values = this.forecast
-      .map((item) => (typeof item?.precipitation === "number" ? item.precipitation : undefined))
-      .filter((value): value is number => typeof value === "number");
-
-    if (!values.length) {
-      return undefined;
-    }
-
-    const highestValue = Math.max(...values);
-    const unconstrained = Math.max(minScale, highestValue);
-    return Math.min(unconstrained, maxScale);
   }
 
   private _calculateSunTimes() {
@@ -479,6 +451,6 @@ export class WFEHourlyList extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    "wfe-hourly-list": WFEHourlyList;
+    "wfe-kirrawee-hourly-list": WFEHourlyList;
   }
 }

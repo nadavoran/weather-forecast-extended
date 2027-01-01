@@ -11,7 +11,7 @@ const PRECIPITATION_DISPLAY_THRESHOLD = 0.3;
 const DAILY_PRECIPITATION_MIN_SCALE = 4;
 const DAILY_PRECIPITATION_MAX_SCALE = 20;
 
-@customElement("wfe-daily-list")
+@customElement("wfe-kirrawee-daily-list")
 export class WFEDailyList extends LitElement {
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) forecast: ForecastAttribute[] = [];
@@ -260,6 +260,6 @@ export class WFEDailyList extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    "wfe-daily-list": WFEDailyList;
+    "wfe-kirrawee-daily-list": WFEDailyList;
   }
 }

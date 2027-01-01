@@ -1,6 +1,7 @@
 // Collection of types from HA frontend
 
 import type { ActionConfig, LovelaceCardConfig } from "custom-card-helpers";
+import type { DayActivityConfig, MarineContextConfig } from "./utils/day-activity";
 
 // From frontend/src/panels/lovelace/types.ts
 export interface LovelaceGridOptions {
@@ -13,9 +14,16 @@ export interface LovelaceGridOptions {
 }
 
 export interface WeatherForecastExtendedConfig extends LovelaceCardConfig {
-  type: "custom:weather-forecast-extended-card";
+  type: "custom:weather-forecast-extended-kirrawee-card";
   entity: string;
   name?: string;
+  daily_entity?: string;
+  hourly_entity?: string;
+  kids_outfit?: boolean;
+  kids_outfit_sensor_entity?: string;
+  kids_outfit_conversation_agent?: string;
+  day_activity?: DayActivityConfig;
+  marine_context?: MarineContextConfig;
   header_temperature_entity?: string;
   header_image_source?: "included" | "entity";
   header_image_entity?: string;

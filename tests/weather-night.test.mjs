@@ -19,7 +19,7 @@ const setupCard = (state, attributes = {}, options = {}) => {
   const formattedStates = [];
   const card = new WeatherForecastExtended();
   card.setConfig({
-    type: "custom:weather-forecast-extended-card",
+    type: "custom:weather-forecast-extended-kirrawee-card",
     entity: entity.entity_id,
     hourly_forecast: false,
     daily_forecast: false,

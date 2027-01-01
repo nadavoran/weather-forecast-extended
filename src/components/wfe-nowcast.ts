@@ -15,7 +15,7 @@ const NOWCAST_BASE_GAP_PX = 5;
 const NOWCAST_PRECIPITATION_MIN_SCALE = 1;
 const NOWCAST_LABEL_HYSTERESIS_MINUTES = 2;
 
-@customElement("wfe-nowcast")
+@customElement("wfe-kirrawee-nowcast")
 export class WFENowcast extends LitElement {
   @property({ attribute: false }) forecast: NowcastForecastItem[] = [];
   @state() private _barStride = 1;
@@ -191,6 +191,6 @@ export class WFENowcast extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    "wfe-nowcast": WFENowcast;
+    "wfe-kirrawee-nowcast": WFENowcast;
   }
 }

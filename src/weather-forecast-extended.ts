@@ -14,10 +14,13 @@ import { DEFAULT_WEATHER_IMAGE, WeatherImages } from "./weather-images";
 import "./components/wfe-daily-list";
 import "./components/wfe-hourly-list";
 import "./components/wfe-nowcast";
+import "./components/wfe-kirrawee-kids-outfit";
 import { enableMomentumScroll } from "./utils/momentum-scroll";
 import { HeaderImageLoader } from "./utils/header-image";
 import type { HassEntity } from "home-assistant-js-websocket";
 import SunCalc from "suncalc";
+import { toWindSpeedKmh } from "./utils/kids-outfit";
+import type { KidsOutfitMetrics } from "./utils/kids-outfit";
 
 const MISSING_ATTRIBUTE_TEXT = "missing";
 
@@ -159,8 +162,13 @@ export class WeatherForecastExtended extends LitElement {
     const normalizedMasonryRows = this._normalizeMasonryRows(config.masonry_rows);
 
     const defaults: WeatherForecastExtendedConfig = {
-      type: "custom:weather-forecast-extended-card",
+      type: "custom:weather-forecast-extended-kirrawee-card",
       ...config,
+      daily_entity: this._normalizeOptionalText(config.daily_entity),
+      hourly_entity: this._normalizeOptionalText(config.hourly_entity),
+      kids_outfit: config.kids_outfit ?? true,
+      kids_outfit_sensor_entity: this._normalizeOptionalText(config.kids_outfit_sensor_entity),
+      kids_outfit_conversation_agent: this._normalizeOptionalText(config.kids_outfit_conversation_agent),
       nowcast_entity: config.nowcast_entity,
       nowcast_layout: config.nowcast_layout ?? "pager",
       nowcast_always_show: config.nowcast_always_show ?? false,
@@ -510,7 +518,8 @@ export class WeatherForecastExtended extends LitElement {
       return Math.max(1, Math.ceil(this._config.masonry_rows));
     }
 
-    const gridRows = this.getGridOptions()?.rows ?? 3;
+    const configuredRows = this.getGridOptions()?.rows;
+    const gridRows = typeof configuredRows === "number" ? configuredRows : 3;
     const sectionRowHeightPx = 56;
     const estimatedHeight = gridRows * sectionRowHeightPx;
     return Math.max(1, Math.ceil(estimatedHeight / 50));
@@ -589,6 +598,10 @@ export class WeatherForecastExtended extends LitElement {
       rows += 1;
     }
 
+    if (this._config.kids_outfit !== false) {
+      rows += 1;
+    }
+
     const minRows = rows;
 
     return {
@@ -604,14 +617,19 @@ export class WeatherForecastExtended extends LitElement {
 
   static async getConfigElement() {
     await import("./editor/weather-forecast-extended-editor");
-    return document.createElement("weather-forecast-extended-editor");
+    return document.createElement("weather-forecast-extended-kirrawee-editor");
   }
 
   static getStubConfig(hass: HomeAssistant): WeatherForecastExtendedConfig {
-    const weatherEntity = Object.keys(hass?.states ?? {}).find(entityId => entityId.startsWith("weather."));
+    const weatherEntities = Object.keys(hass?.states ?? {}).filter(entityId => entityId.startsWith("weather."));
+    const weatherEntity = weatherEntities.includes("weather.kirrawee_bom_combined")
+      ? "weather.kirrawee_bom_combined"
+      : weatherEntities[0];
     return {
-      type: "custom:weather-forecast-extended-card",
+      type: "custom:weather-forecast-extended-kirrawee-card",
       entity: weatherEntity ?? "weather.home",
+      daily_entity: weatherEntities.includes("weather.kirrawee") ? "weather.kirrawee" : undefined,
+      hourly_entity: weatherEntities.includes("weather.kirrawee_hourly") ? "weather.kirrawee_hourly" : undefined,
       header_attributes: [],
       show_header: true,
       hourly_forecast: true,
@@ -640,13 +658,13 @@ export class WeatherForecastExtended extends LitElement {
 
     this._subscriptions[type] = subscribeForecast(
       this._hass,
-      this._entity,
+      this._config?.[`${type}_entity`] || this._entity,
       type,
       (event) => {
         if (type === "hourly") this._forecastHourlyEvent = event;
         if (type === "daily") this._forecastDailyEvent = event;
         this._calculateMinMaxTemps();
-         // Hourly translation dimensions recalculation happens inside wfe-hourly-list
+         // Hourly translation dimensions are recalculated inside the hourly list.
       }
     ).catch(e => {
       this._subscriptions[type] = undefined;
@@ -754,7 +772,7 @@ export class WeatherForecastExtended extends LitElement {
       // Call once for the initial size
       this._updateGap()
 
-  // Hourly translation heights are handled inside wfe-hourly-list
+  // Hourly translation heights are handled inside the hourly list.
     }
   }
 
@@ -788,6 +806,10 @@ export class WeatherForecastExtended extends LitElement {
     const hourlyForecastRaw = this._forecastHourlyEvent?.forecast ?? [];
     const dailyForecast = this._applySolarForecastToForecast(dailyForecastRaw, "daily");
     const hourlyForecast = this._applySolarForecastToForecast(hourlyForecastRaw, "hourly");
+    const hourlyWindSpeedUnit =
+      this._hass.states[this._config.hourly_entity || this._entity]?.attributes?.wind_speed_unit ??
+      this._state.attributes.wind_speed_unit;
+    const kidsOutfitMetrics = this._getKidsOutfitMetrics(hourlyForecast[0]);
     const sunCoordinates = this._getLocationCoordinates();
     const showSunTimes = Boolean(this._config.show_sun_times && sunCoordinates && hourlyEnabled);
     const orientation = this._config.orientation ?? "vertical";
@@ -988,7 +1010,7 @@ export class WeatherForecastExtended extends LitElement {
           ? styleMap({ "--wfe-nowcast-fill-color": "rgba(255, 255, 255, 0.9)" })
           : nothing}
       >
-        <wfe-nowcast .forecast=${this._nowcastForecast}></wfe-nowcast>
+        <wfe-kirrawee-nowcast .forecast=${this._nowcastForecast}></wfe-kirrawee-nowcast>
       </div>
     `;
 
@@ -996,7 +1018,7 @@ export class WeatherForecastExtended extends LitElement {
       ? html`
         <div class="forecast-daily-container">
           <div class="forecast daily" style=${dailyStyle}>
-            <wfe-daily-list
+            <wfe-kirrawee-daily-list
               .hass=${this._hass}
               .forecast=${dailyForecast}
               .min=${this._dailyMinTemp}
@@ -1007,7 +1029,7 @@ export class WeatherForecastExtended extends LitElement {
               .extraAttributeDimBelow=${this._config.daily_extra_attribute_dim_below}
               .iconMap=${this._config.icon_map}
               @wfe-daily-selected=${this._handleDailySelected}
-            ></wfe-daily-list>
+            ></wfe-kirrawee-daily-list>
           </div>
         </div>
       `
@@ -1017,9 +1039,10 @@ export class WeatherForecastExtended extends LitElement {
       ? html`
         <div class="forecast-hourly-container">
           <div class="forecast hourly" style=${hourlyStyle}>
-            <wfe-hourly-list
+            <wfe-kirrawee-hourly-list
               .hass=${this._hass}
               .forecast=${hourlyForecast}
+              .windSpeedUnit=${hourlyWindSpeedUnit}
               .showSunTimes=${showSunTimes}
               .sunCoordinates=${sunCoordinates}
               .extraAttribute=${this._config.hourly_extra_attribute}
@@ -1027,7 +1050,7 @@ export class WeatherForecastExtended extends LitElement {
               .extraAttributeColor=${this._config.hourly_extra_attribute_color}
               .extraAttributeDimBelow=${this._config.hourly_extra_attribute_dim_below}
               .iconMap=${this._config.icon_map}
-            ></wfe-hourly-list>
+            ></wfe-kirrawee-hourly-list>
           </div>
         </div>
       `
@@ -1070,6 +1093,16 @@ export class WeatherForecastExtended extends LitElement {
             </div>
           `
           : nothing}
+        ${this._config.kids_outfit !== false
+          ? html`
+            <wfe-kirrawee-kids-outfit
+              .hass=${this._hass}
+              .metrics=${kidsOutfitMetrics}
+              .sensorEntity=${this._config.kids_outfit_sensor_entity}
+              .conversationAgent=${this._config.kids_outfit_conversation_agent}
+            ></wfe-kirrawee-kids-outfit>
+          `
+          : nothing}
         ${showHeader && showForecasts
           ? html`<div class="divider card-divider"></div>`
           : nothing}
@@ -1089,6 +1122,36 @@ export class WeatherForecastExtended extends LitElement {
   }
 
   // Private methods
+
+  private _getKidsOutfitMetrics(forecast?: ForecastAttribute): KidsOutfitMetrics {
+    type MetricAttribute =
+      | "temperature"
+      | "apparent_temperature"
+      | "precipitation_probability"
+      | "precipitation"
+      | "wind_speed"
+      | "uv_index";
+    const getNumeric = (key: MetricAttribute): number | undefined => {
+      const currentValue = this._state?.attributes?.[key];
+      const forecastValue = forecast?.[key];
+      const value = currentValue ?? forecastValue;
+      if (value === null || typeof value === "undefined" || value === "") return undefined;
+      const numericValue = typeof value === "number" ? value : Number(value);
+      return Number.isFinite(numericValue) ? numericValue : undefined;
+    };
+    const windSpeed = this._state?.attributes?.wind_speed ?? forecast?.wind_speed;
+    const windSpeedUnit = this._state?.attributes?.wind_speed_unit ??
+      this._hass?.states[this._config?.hourly_entity || this._entity]?.attributes?.wind_speed_unit;
+
+    return {
+      temperature: getNumeric("temperature"),
+      apparentTemperature: getNumeric("apparent_temperature"),
+      precipitationProbability: getNumeric("precipitation_probability"),
+      precipitation: getNumeric("precipitation"),
+      windSpeedKmh: toWindSpeedKmh(windSpeed, windSpeedUnit),
+      uvIndex: getNumeric("uv_index"),
+    };
+  }
 
   // Header temperature from configured sensor or weather entity attribute
   private _computeHeaderTemperature(): string {

@@ -36,6 +36,7 @@ export interface ForecastAttribute {
   templow?: number;
   precipitation?: number;
   precipitation_probability?: number;
+  apparent_temperature?: number;
   humidity?: number;
   condition?: string;
   is_daytime?: boolean;
@@ -60,6 +61,10 @@ interface WeatherEntityAttributes extends HassEntityAttributeBase {
   wind_bearing?: number | string;
   wind_speed?: number;
   precipitation_unit: string;
+  precipitation?: number;
+  apparent_temperature?: number;
+  precipitation_probability?: number;
+  uv_index?: number;
   pressure_unit: string;
   temperature_unit: string;
   visibility_unit: string;
